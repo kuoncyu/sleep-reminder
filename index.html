@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <!-- 加入 viewport 確保在手機上完美自適應 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>睡眠提醒器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 避免手機瀏覽器的預設點擊高光與文字選取 */
+    body {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 3s linear infinite;
+    }
+    .fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 h-screen w-screen flex flex-col overflow-hidden transition-colors duration-500" id="appBody">
+
+  <!-- 標題區 -->
+  <div class="bg-slate-800/80 p-3 md:p-4 flex items-center justify-between shadow-md z-10 shrink-0">
+    <div class="flex items-center">
+      <!-- 月亮圖示 -->
+      <svg class="text-indigo-400 w-6 h-6 md:w-8 md:h-8 mr-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+      <h1 class="text-xl md:text-3xl font-bold text-white tracking-wider">睡眠提醒器</h1>
+    </div>
+    
+    <div class="flex items-center space-x-2">
+      <!-- 螢幕常亮切換按鈕 -->
+      <button id="wakeLockBtn" class="text-slate-400 hover:text-yellow-400 transition-colors p-2 rounded-lg hover:bg-slate-700 focus:outline-none" title="開啟螢幕常亮">
+        <svg id="wakeLockIconOff" class="w-5 h-5 md:w-6 md:h-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+        <svg id="wakeLockIconOn" class="w-5 h-5 md:w-6 md:h-6 hidden text-yellow-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.9 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      </button>
+
+      <!-- 全螢幕切換按鈕 -->
+      <button id="fullscreenBtn" class="text-slate-400 hover:text-white transition-colors p-2 rounded-lg hover:bg-slate-700 focus:outline-none" title="切換全螢幕">
+        <svg id="fullscreenIcon" class="w-5 h-5 md:w-6 md:h-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-1 w-full p-2 md:p-4 flex flex-col overflow-hidden relative">
+    
+    <!-- 視圖 1：秒數選擇面板 (15~100秒) -->
+    <div id="panelView" class="w-full h-full flex flex-col fade-in">
+      <div id="gridContainer" class="flex-1 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 md:gap-4 auto-rows-fr">
+        <!-- JS 會在這裡動態產生 18 個按鈕 -->
+      </div>
+    </div>
+
+    <!-- 視圖 2：倒數計時顯示區 -->
+    <div id="timerView" class="hidden w-full h-full flex flex-col items-center justify-center fade-in bg-slate-800/40 rounded-3xl border border-slate-700/50 p-4 md:p-8">
+      <div class="flex-1 flex flex-col items-center justify-center w-full">
+        <div id="timeDisplay" class="text-[6rem] sm:text-[10rem] md:text-[14rem] lg:text-[18rem] leading-none font-mono font-bold tracking-tight mb-4 transition-all duration-300 text-white">
+          00:00
+        </div>
+        
+        <div class="h-16 flex items-center justify-center mb-4 md:mb-8">
+          <!-- 正在倒數狀態 -->
+          <div id="statusCounting" class="text-indigo-400 flex items-center text-2xl md:text-3xl font-medium">
+            <svg class="w-8 h-8 md:w-10 md:h-10 mr-3 md:mr-4 animate-spin-slow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>
+            正在倒數
+          </div>
+          
+          <!-- 時間到狀態 -->
+          <div id="statusRinging" class="hidden text-red-400 flex items-center animate-bounce">
+            <svg class="w-10 h-10 md:w-12 md:h-12 mr-3 md:mr-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="text-3xl md:text-4xl font-bold tracking-wide">時間到！</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 控制按鈕區 (停止/取消) -->
+      <div class="w-full max-w-3xl flex justify-center pb-4 md:pb-8">
+        <button id="stopBtn" class="flex items-center justify-center w-full py-6 md:py-8 rounded-3xl text-2xl md:text-4xl font-black transition-transform hover:scale-[1.02] active:scale-95 shadow-2xl bg-slate-700 hover:bg-slate-600 text-white border-4 border-slate-600">
+          <svg class="w-8 h-8 md:w-10 md:h-10 mr-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>
+          <span id="stopBtnText">取消倒數</span>
+        </button>
+      </div>
+    </div>
+    
+    <!-- Toast 提示訊息框 (預設隱藏) -->
+    <div id="toastMsg" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg opacity-0 transition-opacity pointer-events-none z-50">
+      訊息
+    </div>
+
+  </div>
+
+  <script>
+    // --- 變數與 DOM 元素 ---
+    let timeLeft = 0;
+    let timerInterval = null;
+    let isActive = false;
+    let isRinging = false;
+
+    // Wake Lock
+    let wakeLock = null;
+
+    // Web Audio
+    let audioCtx = null;
+    let activeNodes = null;
+
+    const appBody = document.getElementById('appBody');
+    const panelView = document.getElementById('panelView');
+    const timerView = document.getElementById('timerView');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const statusCounting = document.getElementById('statusCounting');
+    const statusRinging = document.getElementById('statusRinging');
+    const stopBtn = document.getElementById('stopBtn');
+    const stopBtnText = document.getElementById('stopBtnText');
+    const gridContainer = document.getElementById('gridContainer');
+    
+    const wakeLockBtn = document.getElementById('wakeLockBtn');
+    const wakeLockIconOff = document.getElementById('wakeLockIconOff');
+    const wakeLockIconOn = document.getElementById('wakeLockIconOn');
+    
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const toastMsg = document.getElementById('toastMsg');
+
+    // --- 初始化秒數按鈕面板 ---
+    // 產生 15 到 100 秒的陣列，間距為 5 (共 18 個)
+    const presetTimes = Array.from({ length: 18 }, (_, i) => 15 + i * 5);
+    
+    presetTimes.forEach(secs => {
+      const btn = document.createElement('button');
+      btn.className = "group flex flex-col items-center justify-center bg-slate-800 border-2 border-slate-700 hover:bg-indigo-600 hover:border-indigo-400 text-slate-200 hover:text-white rounded-xl md:rounded-2xl transition-all duration-200 hover:shadow-xl hover:shadow-indigo-500/30 focus:outline-none focus:ring-4 focus:ring-indigo-400 w-full h-full";
+      btn.innerHTML = `
+        <span class="font-black text-4xl sm:text-5xl md:text-6xl lg:text-7xl">${secs}</span>
+        <span class="mt-1 md:mt-2 text-sm md:text-base text-slate-400 group-hover:text-indigo-200 transition-colors font-medium">秒</span>
+      `;
+      btn.onclick = () => startTimer(secs);
+      gridContainer.appendChild(btn);
+    });
+
+    // --- 音效邏輯 ---
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      // 提早解鎖音頻權限 (播放無聲頻率)
+      const silentOsc = audioCtx.createOscillator();
+      const silentGain = audioCtx.createGain();
+      silentGain.gain.value = 0;
+      silentOsc.connect(silentGain);
+      silentGain.connect(audioCtx.destination);
+      silentOsc.start();
+      silentOsc.stop(audioCtx.currentTime + 0.01);
+    }
+
+    function playAlarmSound() {
+      initAudio();
+      stopAlarmSound();
+      
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.5;
+      masterGain.connect(audioCtx.destination);
+      
+      // 連續高頻方波
+      const osc = audioCtx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 800;
+
+      // LFO 產生急促感
+      const lfo = audioCtx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 4;
+
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 200;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(masterGain);
+
+      osc.start();
+      lfo.start();
+      
+      activeNodes = { osc, lfo, masterGain };
+    }
+
+    function stopAlarmSound() {
+      if (activeNodes) {
+        const { osc, lfo, masterGain } = activeNodes;
+        if (masterGain && audioCtx) {
+          masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        }
+        try { osc.stop(); lfo.stop(); } catch(e){}
+        try { osc.disconnect(); lfo.disconnect(); masterGain.disconnect(); } catch(e){}
+        activeNodes = null;
+      }
+    }
+
+    // --- 計時器邏輯 ---
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateUI() {
+      if (isActive || isRinging) {
+        panelView.classList.add('hidden');
+        timerView.classList.remove('hidden');
+        timeDisplay.innerText = formatTime(timeLeft);
+        
+        if (isRinging) {
+          appBody.classList.replace('bg-slate-900', 'bg-red-900');
+          timeDisplay.className = "text-[6rem] sm:text-[10rem] md:text-[14rem] lg:text-[18rem] leading-none font-mono font-bold tracking-tight mb-4 transition-all duration-300 text-red-400 animate-pulse scale-105";
+          
+          statusCounting.classList.add('hidden');
+          statusRinging.classList.remove('hidden');
+          
+          stopBtn.className = "flex items-center justify-center w-full py-6 md:py-8 rounded-3xl text-2xl md:text-4xl font-black transition-transform hover:scale-[1.02] active:scale-95 shadow-2xl bg-red-600 hover:bg-red-500 text-white animate-pulse border-4 border-red-400";
+          stopBtnText.innerText = "停止提醒並返回";
+        } else {
+          appBody.classList.replace('bg-red-900', 'bg-slate-900');
+          timeDisplay.className = "text-[6rem] sm:text-[10rem] md:text-[14rem] lg:text-[18rem] leading-none font-mono font-bold tracking-tight mb-4 transition-all duration-300 text-white";
+          
+          statusCounting.classList.remove('hidden');
+          statusRinging.classList.add('hidden');
+          
+          stopBtn.className = "flex items-center justify-center w-full py-6 md:py-8 rounded-3xl text-2xl md:text-4xl font-black transition-transform hover:scale-[1.02] active:scale-95 shadow-2xl bg-slate-700 hover:bg-slate-600 text-white border-4 border-slate-600";
+          stopBtnText.innerText = "取消倒數";
+        }
+      } else {
+        appBody.classList.replace('bg-red-900', 'bg-slate-900');
+        panelView.classList.remove('hidden');
+        timerView.classList.add('hidden');
+      }
+    }
+
+    function startTimer(seconds) {
+      initAudio(); // 初始化音訊以解鎖權限
+      timeLeft = seconds;
+      isActive = true;
+      isRinging = false;
+      stopAlarmSound();
+      updateUI();
+      
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          timeLeft = 0;
+          isActive = false;
+          isRinging = true;
+          playAlarmSound();
+        }
+        updateUI();
+      }, 1000);
+    }
+
+    function handleStop() {
+      if (timerInterval) clearInterval(timerInterval);
+      isActive = false;
+      isRinging = false;
+      timeLeft = 0;
+      stopAlarmSound();
+      updateUI();
+    }
+
+    stopBtn.addEventListener('click', handleStop);
+
+    // --- 全螢幕與工具邏輯 ---
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast("無法進入全螢幕模式");
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    // --- 螢幕常亮 (Wake Lock) 邏輯 ---
+    function showToast(msg) {
+      toastMsg.innerText = msg;
+      toastMsg.style.opacity = 1;
+      setTimeout(() => { toastMsg.style.opacity = 0; }, 3000);
+    }
+
+    async function toggleWakeLock() {
+      if ('wakeLock' in navigator) {
+        if (wakeLock) {
+          // Release it
+          wakeLock.release()
+            .then(() => {
+              wakeLock = null;
+              wakeLockIconOff.classList.remove('hidden');
+              wakeLockIconOn.classList.add('hidden');
+              showToast("螢幕常亮已關閉");
+            });
+        } else {
+          // Request it
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLockIconOff.classList.add('hidden');
+            wakeLockIconOn.classList.remove('hidden');
+            showToast("螢幕常亮已開啟");
+            
+            // 如果常亮被系統中斷，重設 UI
+            wakeLock.addEventListener('release', () => {
+              wakeLock = null;
+              wakeLockIconOff.classList.remove('hidden');
+              wakeLockIconOn.classList.add('hidden');
+            });
+          } catch (err) {
+            showToast("無法開啟螢幕常亮：" + err.message);
+          }
+        }
+      } else {
+        showToast("您的瀏覽器不支援螢幕常亮功能");
+      }
+    }
+
+    wakeLockBtn.addEventListener('click', toggleWakeLock);
+
+    // 處理網頁切換到背景再回來時，螢幕常亮鎖會自動失效的問題
+    document.addEventListener('visibilitychange', async () => {
+      if (wakeLock !== null && document.visibilityState === 'visible') {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+        } catch (err) {
+          console.error("無法恢復螢幕常亮", err);
+        }
+      }
+    });
+
+  </script>
+</body>
+</html>
